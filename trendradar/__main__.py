@@ -700,14 +700,14 @@ class NewsAnalyzer:
                 rss_items = ai_rss_stats
                 rss_new_items = ai_rss_new_stats
             else:
-                # AI 筛选失败，回退到关键词匹配
                 error_msg = ai_filter_result.error if ai_filter_result else "未知错误"
-                print(f"[筛选] AI 筛选失败: {error_msg}，回退到关键词匹配")
-                stats, total_titles = self.ctx.count_frequency(
-                    data_source, word_groups, filter_words,
-                    id_to_name, title_info, new_titles,
-                    mode=mode, global_filters=global_filters, quiet=quiet,
-                )
+                print(f"[筛选] AI 筛选失败: {error_msg}，本轮严格跳过推送")
+                stats = []
+                rss_items = []
+                rss_new_items = []
+                search_items = []
+                search_new_items = []
+                total_titles = sum(len(titles) for titles in data_source.values())
         elif data_source:
             # === 关键词匹配策略（默认）===
             stats, total_titles = self.ctx.count_frequency(
@@ -974,7 +974,7 @@ class NewsAnalyzer:
     def _initialize_and_check_config(self) -> bool:
         """通用初始化和配置检查。返回 True 表示可以继续执行。"""
         now = self.ctx.get_time()
-        print(f"当前北京时间: {now.strftime('%Y-%m-%d %H:%M:%S')}")
+        print(f"当前时区时间: {now.strftime('%Y-%m-%d %H:%M:%S')}")
 
         has_any_source = (
             self.ctx.config["ENABLE_CRAWLER"]

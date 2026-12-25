@@ -339,10 +339,22 @@ class AIFilter:
         )
 
         # 构建新闻列表文本
-        news_list = "\n".join(
-            f"{t['id']}. [{t.get('source', '')}] {t['title']}"
-            for t in titles
-        )
+        news_lines = []
+        for item in titles:
+            metadata = [item.get("source", "")]
+            if item.get("source_type"):
+                metadata.append(item["source_type"])
+            if item.get("published_at"):
+                metadata.append(f"published {item['published_at']}")
+            if item.get("last_time"):
+                metadata.append(f"last {item['last_time']}")
+            if item.get("rank"):
+                metadata.append(f"rank {item['rank']}")
+            if item.get("count"):
+                metadata.append(f"seen {item['count']}")
+            meta_text = " | ".join(part for part in metadata if part)
+            news_lines.append(f"{item['id']}. [{meta_text}] {item['title']}")
+        news_list = "\n".join(news_lines)
 
         # 填充模板
         user_prompt = self.classify_user

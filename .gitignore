@@ -1,0 +1,6 @@
+output/
+cloudflare_dist/
+.env
+.venv/
+__pycache__/
+*.pyc

@@ -45,7 +45,9 @@ class AIFilterPipeline:
 
         self._priority_sort_enabled = config.get("FILTER", {}).get("PRIORITY_SORT_ENABLED", False)
         self._rank_threshold = config.get("RANK_THRESHOLD", 50)
-        self._max_news = config.get("MAX_NEWS_PER_KEYWORD", 0)
+        self._max_news = self._filter_config.get(
+            "MAX_PUSH_ITEMS", config.get("MAX_NEWS_PER_KEYWORD", 0)
+        )
 
         self._feed_max_age_map = self._build_feed_max_age_map()
 
@@ -328,7 +330,15 @@ class AIFilterPipeline:
                 time.sleep(batch_interval)
             batch = pending_news[i:i + batch_size]
             titles_for_ai = [
-                {"id": n["id"], "title": n["title"], "source": n.get("source_name", "")}
+                {
+                    "id": n["id"],
+                    "title": n["title"],
+                    "source": n.get("source_name", ""),
+                    "source_type": "hotlist",
+                    "rank": n.get("rank", 0),
+                    "count": n.get("count", 1),
+                    "last_time": n.get("last_time", ""),
+                }
                 for n in batch
             ]
             batch_results = ai_filter.classify_batch(titles_for_ai, active_tags, interests_content)
@@ -350,7 +360,13 @@ class AIFilterPipeline:
                 time.sleep(batch_interval)
             batch = pending_rss[i:i + batch_size]
             titles_for_ai = [
-                {"id": n["id"], "title": n["title"], "source": n.get("source_name", "")}
+                {
+                    "id": n["id"],
+                    "title": n["title"],
+                    "source": n.get("source_name", ""),
+                    "source_type": "rss",
+                    "published_at": n.get("published_at", ""),
+                }
                 for n in batch
             ]
             batch_results = ai_filter.classify_batch(titles_for_ai, active_tags, interests_content)
@@ -500,7 +516,10 @@ class AIFilterPipeline:
                 print(f"[AI筛选] current 模式：最新时间 {latest_time}，过滤已下榜新闻")
 
         filtered_count = 0
+        remaining_global = self._max_news if self._max_news > 0 else None
         for tag_data in ai_filter_result.tags:
+            if remaining_global is not None and remaining_global <= 0:
+                break
             tag_name = tag_data.get("tag", "")
             items = tag_data.get("items", [])
             if not items:
@@ -509,7 +528,11 @@ class AIFilterPipeline:
             hotlist_titles = []
             rss_titles = []
 
-            for item in items:
+            for item in sorted(
+                items,
+                key=lambda entry: float(entry.get("relevance_score", 0) or 0),
+                reverse=True,
+            ):
                 source_type = item.get("source_type", "hotlist")
 
                 if mode == "current" and latest_time and source_type == "hotlist":
@@ -575,9 +598,12 @@ class AIFilterPipeline:
                 else:
                     hotlist_titles.append(title_entry)
 
+                if remaining_global is not None:
+                    remaining_global -= 1
+                    if remaining_global <= 0:
+                        break
+
             if hotlist_titles:
-                if self._max_news > 0:
-                    hotlist_titles = hotlist_titles[:self._max_news]
                 hotlist_stats.append({
                     "word": tag_name,
                     "count": len(hotlist_titles),
@@ -586,8 +612,6 @@ class AIFilterPipeline:
                 })
 
             if rss_titles:
-                if self._max_news > 0:
-                    rss_titles = rss_titles[:self._max_news]
                 rss_stats.append({
                     "word": tag_name,
                     "count": len(rss_titles),

@@ -153,7 +153,7 @@ def _check_with_config(results: List[Tuple[str, str, str]], config: Dict) -> Non
                 if ai_analysis_enabled or ai_translation_enabled:
                     _record_result(results, "fail", "AI配置", message)
                 else:
-                    _record_result(results, "warn", "AI配置", f"{message}（AI 筛选将回退关键词模式）")
+                    _record_result(results, "warn", "AI配置", f"{message}（AI 筛选失败时本轮会严格跳过推送）")
         except Exception as e:
             _record_result(results, "fail", "AI配置", f"校验异常: {e}")
     else:
