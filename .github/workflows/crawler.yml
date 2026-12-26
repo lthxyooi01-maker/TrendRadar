@@ -82,6 +82,18 @@ jobs:
           GITHUB_ACTIONS: true
         run: uv run python -m trendradar
 
+      - name: Export C5 candidate snapshot
+        if: always()
+        run: uv run python scripts/export_c5_candidates.py --output output/c5/latest.json
+
+      - name: Upload C5 candidate snapshot
+        if: always() && hashFiles('output/c5/latest.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: c5-radar
+          path: output/c5/latest.json
+          retention-days: 14
+
       - name: Save TrendRadar state
         if: always() && hashFiles('output/**') != ''
         uses: actions/cache/save@v4

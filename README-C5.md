@@ -23,31 +23,26 @@ TrendRadar 当前不直接读取 TikTok 站内榜或 X 站内趋势；这两类�
 - Workflow：`.github/workflows/crawler.yml`
 - 频率：每 6 小时一次（UTC `17 */6 * * *`），也可在 Actions 页面手动触发。
 - 状态持久化：通过 `actions/cache` 保存 `output/`，避免 runner 销毁后丢失当日 SQLite 与增量状态。
-- 模式：`report.mode: incremental`，只处理新增内容；无匹配不发信。
-- 推送上限：`ai_filter.max_push_items: 3`，按相关度分数对热榜与 RSS 统一截断。
+- 采集端不保存大模型密钥：Actions 只抓取原始热榜与 RSS，导出 `output/c5/latest.json`，并上传名为 `c5-radar` 的 Artifact（保留 14 天）。
+- 云端 AI 推送默认留空；AI 初筛由本机 Codex 的「C5 热点雷达」专用窗口完成，避免把本机 `127.0.0.1` 网关或密钥暴露给 GitHub。
 
-## GitHub Secrets
+## 本地桥接
 
-请在 Fork 仓库的 `Settings → Secrets and variables → Actions` 配置：
+专用窗口的运行脚本位于：
 
-| Secret | 说明 |
-|---|---|
-| `AI_API_KEY` | 大模型 API Key |
-| `AI_MODEL` | LiteLLM 模型名，默认建议 `deepseek/deepseek-flash` |
-| `AI_API_BASE` | 仅在自定义 OpenAI 兼容网关时需要 |
-| `EMAIL_FROM` | `lthxyooi01@gmail.com` |
-| `EMAIL_PASSWORD` | Gmail App Password（16 位应用专用密码，不是 Google 账号密码） |
-| `EMAIL_TO` | `lthxyooi01@gmail.com` |
-| `EMAIL_SMTP_SERVER` | `smtp.gmail.com` |
-| `EMAIL_SMTP_PORT` | `587` |
+- `C:\Users\lin\Documents\Codex\2026-12-26\c5\radar\run_once.py`
+- 每次读取最新成功的 `Get Hot News` Artifact，调用本机 OpenAI 兼容网关 `http://127.0.0.1:3065/v1`，使用 C5 画像初筛。
+- 最多输出 3 条；候选必须通过标题、来源、原文证据校验；无候选时返回 `no_candidates`。
+- 密钥以当前 Windows 用户的 DPAPI 密文保存，不写入仓库、配置、README 或提交记录。
 
-不要把任何密钥写进 `config.yaml`、README、提交记录或聊天截图。
+不要把任何密钥写进 `config.yaml`、README、提交记录或聊天截图。GitHub Actions runner 无法访问本机 `127.0.0.1` 网关，因此不要把该地址配置成 Actions 的 `AI_API_BASE`。
 
 ## 本地检查
 
 ```powershell
 uv sync --frozen --no-dev
 uv run python -m trendradar --help
+uv run python scripts/export_c5_candidates.py --output output/c5/latest.json
 ```
 
-本地运行会读取环境变量；没有 `AI_API_KEY` 时不要期待 AI 筛选成功。
+本地采集不需要 `AI_API_KEY`；AI 初筛由专用窗口的 `run_once.py` 完成。
